@@ -1,0 +1,98 @@
+<div id="pn-max-lesson" role="group" aria-label="PointNet 逐通道最大池化实验">
+  <style>
+    #pn-max-lesson { display: grid; gap: 12px; }
+    #pn-max-lesson .pn-num { display: inline-block; min-width: 2.25em; line-height: 1.8; border-radius: 6px; }
+    #pn-max-lesson .pn-win { background: color-mix(in srgb, var(--viz-series-1) 18%, transparent); color: var(--foreground); font-weight: 650; }
+    #pn-max-lesson .pn-out { color: var(--foreground); font-weight: 650; }
+    #pn-max-lesson .pn-delta { background: color-mix(in srgb, var(--viz-series-2) 22%, transparent); }
+    #pn-max-lesson .pn-note { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; justify-content: space-between; }
+    #pn-max-lesson .pn-label { padding-inline: .55em; border-radius: 4px; }
+  </style>
+  <h3>逐点特征与最大池化</h3>
+  <div class="viz-controls">
+    <button class="btn btn-primary" type="button" id="pn-shuffle">打乱顺序</button>
+    <button class="btn" type="button" id="pn-d">移除 D</button>
+    <button class="btn" type="button" id="pn-a">移除 A</button>
+  </div>
+  <table class="table table-sm tabular-nums" aria-label="示例特征矩阵，行对应点，列对应特征通道，末行是各列最大值">
+    <thead>
+      <tr><th scope="col">点</th><th scope="col" class="text-center">通道 1</th><th scope="col" class="text-center">通道 2</th><th scope="col" class="text-center">通道 3</th></tr>
+    </thead>
+    <tbody id="pn-rows"></tbody>
+    <tfoot id="pn-result"></tfoot>
+  </table>
+  <div class="pn-note text-small">
+    <span class="pn-label pn-win">各列最大值</span>
+    <span id="pn-status" class="tabular-nums" role="status" aria-live="polite"></span>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById("pn-max-lesson");
+  const find = id => root.querySelector("#pn-" + id);
+  const points = { A:[9,2,1], B:[4,8,3], C:[2,5,7], D:[3,4,2] };
+  const ids = Object.keys(points);
+  const columns = [0,1,2];
+  const pool = names => columns.map(j => Math.max(...names.map(k => points[k][j])));
+  const initial = pool(ids);
+  let order = ids.slice(), removed = new Set();
+  function draw() {
+    const visible = order.filter(k => !removed.has(k));
+    const max = pool(visible);
+    const rows = find("rows");
+    const old = new Map(Array.from(rows.children).map(el => [el.dataset.point,el.getBoundingClientRect().top]));
+    rows.replaceChildren();
+    for (const k of visible) {
+      const tr = document.createElement("tr");
+      tr.dataset.point = k;
+      tr.innerHTML = '<th scope="row">' + k + '</th>' + points[k].map((value,j) => {
+        const hit = max[j] === value;
+        return '<td class="text-center"><span class="pn-num' + (hit ? ' pn-win' : '') + '">' + value + (hit ? '<span class="sr-only">，列最大值</span>' : '') + '</span></td>';
+      }).join("");
+      rows.append(tr);
+    }
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      for (const row of rows.children) {
+        const dy = old.get(row.dataset.point) - row.getBoundingClientRect().top;
+        if (dy && row.animate) row.animate([{transform:'translateY(' + dy + 'px)'},{transform:'translateY(0px)'}], {duration:280,easing:'ease-out'});
+      }
+    }
+    find("result").innerHTML = '<tr><th scope="row">全局特征</th>' + max.map((v,j) =>
+      '<td class="text-center"><span class="pn-num pn-out' + (v === initial[j] ? '' : ' pn-delta') + '">' + v + '</span></td>'
+    ).join("") + '</tr>';
+    for (const k of ["A","D"]) find(k.toLowerCase()).textContent = (removed.has(k) ? "恢复 " : "移除 ") + k;
+    const changed = max.flatMap((m,j) => m === initial[j] ? [] : ["通道 " + (j+1) + " 已改变"]);
+    find("status").textContent = "与初始值相比，" + (changed.join("、") || "全局特征不变");
+  }
+  function save() {
+    draw();
+    const snapshot = {modelContent:{removed:[...removed]},privateContent:{order:[...order]}};
+    window.openai?.setWidgetState?.(snapshot)?.catch(() => {});
+  }
+  function restore(state) {
+    const o = state?.privateContent?.order;
+    const r = state?.modelContent?.removed;
+    order = Array.isArray(o) && o.length === 4 && ids.every(k => o.includes(k)) ? o.slice() : ids.slice();
+    removed = new Set(Array.isArray(r) ? r.filter(k => k==="A" || k==="D") : []);
+    draw();
+  }
+  find("shuffle").addEventListener("click",() => {
+    const slots = order.map((k,i) => removed.has(k) ? -1 : i).filter(i => i >= 0);
+    for (let i=slots.length-1; i>0; --i) {
+      const j = Math.floor(Math.random()*i);
+      const a = slots[i], b = slots[j];
+      [order[a],order[b]] = [order[b],order[a]];
+    }
+    save();
+  });
+  for (const k of ["D","A"]) find(k.toLowerCase()).addEventListener("click",() => {
+    if (removed.has(k)) removed.delete(k); else removed.add(k);
+    save();
+  });
+  window.addEventListener("openai:set_globals",event => {
+    const g = event.detail?.globals;
+    if (g && "widgetState" in g) restore(g.widgetState);
+  });
+  restore(window.openai?.widgetState);
+})();
+</script>

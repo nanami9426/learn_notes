@@ -1,0 +1,21 @@
+<div id="pn-rotation-compare" data-visualize-await-ready></div>
+<script type="module">
+import * as Plot from "https://persistent.oaistatic.com/plugins/visualize/charts/1.13.7/plot.js"
+const rows=[[0,85.251,81.564],[15,82.78,82.091],[30,65.519,82.253],[45,49.878,81.969],[60,44.652,81.969],[75,47.204,80.875],[90,44.003,81.726],[105,39.546,81.929],[120,35.332,82.05],[135,34.724,81.807],[150,39.83,80.997],[165,60.211,81.078],[180,65.113,81.686],[195,62.399,82.172],[210,46.353,82.334],[225,36.548,82.334],[240,36.953,82.293],[255,45.867,82.05],[270,45.705,82.01],[285,44.084,82.253],[300,41.288,82.496],[315,42.99,81.564],[330,55.267,81.726],[345,80.673,81.524],[360,85.251,81.564]];
+const data=rows.flatMap(([angle,b,r])=>[{angle,acc:b,model:"基础模型"},{angle,acc:r,model:"随机旋转增强"}]);
+const host=document.getElementById("pn-rotation-compare");
+Plot.mount(host,{
+  title:"ModelNet40 测试准确率随 Y 轴旋转角度的变化",
+  height:310,
+  x:{label:"旋转角度",domain:[0,360],ticks:[0,60,120,180,240,300,360],tickFormat:d=>d+"°"},
+  y:{label:"准确率",domain:[20,100],grid:true,tickFormat:d=>d+"%"},
+  color:{domain:["基础模型","随机旋转增强"],legend:true},
+  marks:[
+    Plot.ruleX([135],{stroke:"var(--muted-foreground)",strokeDasharray:"3,4",strokeOpacity:0.6}),
+    Plot.lineY(data,{x:"angle",y:"acc",stroke:"model",strokeWidth:2.5,tip:true,title:d=>d.model+" · "+d.angle+"° · "+d.acc.toFixed(2)+"%"}),
+    Plot.dot(data.filter(d=>d.angle===135),{x:"angle",y:"acc",fill:"model",r:4}),
+    Plot.text([{angle:135,acc:81.807,label:"增强后 81.81%"}],{x:"angle",y:"acc",text:"label",dy:-15}),
+    Plot.text([{angle:135,acc:34.724,label:"135° · 基础模型 34.72%"}],{x:"angle",y:"acc",text:"label",dy:16})
+  ]
+})
+</script>
