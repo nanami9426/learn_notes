@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 import torch
 import torch.nn as nn
 
-from sdf_visualization import sphere_sdf
+from DeepSDF_Learning_Continuous_Signed_Distance_Functions_for_Shape_Representation.reproduction.experiments.sdf_visualization import sphere_sdf
 
 
 ROOT = Path(__file__).resolve().parent.parent
